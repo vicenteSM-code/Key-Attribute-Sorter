@@ -84,6 +84,10 @@
   .pm-yes { background:var(--accent2); border-color:var(--accent2); color:var(--dark); padding:5px 12px; font-size:13px; }
   .pm-no { background:transparent; color:#fff; padding:5px 12px; font-size:13px; }
 
+  body.has-bg { background:linear-gradient(rgba(26,26,26,var(--dim,.6)), rgba(26,26,26,var(--dim,.6))), var(--bgimg) center / cover fixed no-repeat, var(--bg); }
+  body.has-bg .box, body.has-bg .trash { background:rgba(26,26,26,.35); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+  body.has-bg .box.over, body.has-bg .trash.over { background:rgba(255,230,0,.12); }
+  body.has-bg .bank { background:rgba(51,51,51,.7); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
   #toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%, 20px); background:var(--accent); color:var(--dark); font-weight:600; font-size:14px; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:100; }
   #toast.on { opacity:1; transform:translate(-50%, 0); }
   #sharebox { position:fixed; left:50%; top:24px; transform:translateX(-50%); z-index:100; background:#262626; border:1px solid #444; border-radius:8px; padding:10px 12px; display:flex; gap:8px; align-items:center; box-shadow:0 12px 30px rgba(0,0,0,.45); font-size:13px; }
@@ -120,6 +124,7 @@
     <div id="projmenu" hidden></div>
   </div>
 </header>
+<input type="file" id="bgfile" accept="image/*" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="sharebox" hidden><span>Copy this link:</span><input id="sharelink" readonly><button id="shareclose" class="ghost">Done</button></div>
 
@@ -290,6 +295,14 @@ function renderProjects(){
     m.appendChild(b);
   });
   const hr = document.createElement("div"); hr.className = "pm-sep"; m.appendChild(hr);
+  const bgb = document.createElement("button"); bgb.className = "pm-act"; bgb.textContent = getBg(P.id) ? "Change background image…" : "Set background image…";
+  bgb.addEventListener("click", () => { menuOpen = false; renderProjects(); $("bgfile").value = ""; $("bgfile").click(); });
+  m.appendChild(bgb);
+  if (getBg(P.id)) {
+    const rb = document.createElement("button"); rb.className = "pm-act"; rb.textContent = "Remove background image";
+    rb.addEventListener("click", () => { setBg(P.id, null); menuOpen = false; render(); });
+    m.appendChild(rb);
+  }
   const nb = document.createElement("button"); nb.className = "pm-act"; nb.textContent = "+ New project";
   nb.addEventListener("click", () => { const p = blankProject("New brand"); store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; menuOpen = false; save(); render(); brand.focus(); brand.select(); });
   m.appendChild(nb);
@@ -303,7 +316,7 @@ function renderProjects(){
       row.appendChild(Object.assign(document.createElement("span"), { textContent:"Delete “" + P.name + "” for good?" }));
       const y = document.createElement("button"); y.className = "pm-yes"; y.textContent = "Delete";
       y.addEventListener("click", () => {
-        const gone = P.id; delete store.projects[gone]; store.order = store.order.filter(k => k !== gone);
+        const gone = P.id; setBg(gone, null); delete store.projects[gone]; store.order = store.order.filter(k => k !== gone);
         store.current = store.order[0]; P = store.projects[store.current]; confirmDel = false; menuOpen = false;
         save(); dirty.add(gone); render();
       });
@@ -366,6 +379,7 @@ document.addEventListener("keydown", e => {
 
 function render(){
   record();
+  applyBg();
   renderProjects();
 
   const prev = {};
@@ -591,6 +605,39 @@ function endDrag(e){
   }
   cleanup(); render();
 }
+
+/* ---------- background image per project (kept in this browser, not in share links) ---------- */
+const BGK = id => "kasBg:" + id;
+const getBg = id => { try { return localStorage.getItem(BGK(id)); } catch(e){ return null; } };
+function setBg(id, data){
+  try { if (data) localStorage.setItem(BGK(id), data); else localStorage.removeItem(BGK(id)); bgShown = undefined; return true; }
+  catch(e){ toast("That image is too big to save in this browser. Try a smaller one."); return false; }
+}
+let bgShown;
+function applyBg(){
+  const d = getBg(P.id); if (d === bgShown) return; bgShown = d;
+  document.body.classList.toggle("has-bg", !!d);
+  document.body.style.setProperty("--bgimg", d ? 'url("' + d + '")' : "none");
+}
+// shrink the picture so it stays light enough to keep in the browser
+async function shrinkImage(file){
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1920 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  let q = .82, out = c.toDataURL("image/jpeg", q);
+  while (out.length > 900000 && q > .4) { q -= .12; out = c.toDataURL("image/jpeg", q); }
+  return out;
+}
+async function useImageFile(file){
+  if (!file || !/^image\//.test(file.type)) return;
+  try { if (setBg(P.id, await shrinkImage(file))) { render(); toast("Background set for " + (P.name || "this project")); } }
+  catch(e){ toast("That image couldn't be read"); }
+}
+$("bgfile").addEventListener("change", e => useImageFile(e.target.files[0]));
+// dropping an image file anywhere on the page also sets it
+window.addEventListener("dragover", e => { if ([...(e.dataTransfer && e.dataTransfer.items || [])].some(i => i.kind === "file")) e.preventDefault(); });
+window.addEventListener("drop", e => { const f = e.dataTransfer && [...e.dataTransfer.files].find(f => /^image\//.test(f.type)); if (f) { e.preventDefault(); useImageFile(f); } });
 
 /* ---------- share a project as a link (a snapshot packed into the URL) ---------- */
 const b64u = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };

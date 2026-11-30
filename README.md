@@ -6,6 +6,7 @@ A workshop tool from Sonic Minds for sorting the words that describe a brand int
 - **Board (left):** everything dropped here becomes a bubble. Drop words, bundles or bubbles onto a bubble to fuse them. Dragging a word in a bubble moves the whole bubble; hold Shift to pull out a single word. Bubble area grows with the number of words.
 - **Trash (right):** drop anything on the bin to discard it. Click the bin to open it and get words back. A speaker icon mutes the sounds.
 - **Projects:** use the arrow next to the brand name to switch projects, create one or delete one. There is one project per brand.
+- **Background image:** in the projects menu (arrow next to the brand name), choose "Set background image…", or drop an image file anywhere on the page. Each project keeps its own image in this browser; images aren't included in share links.
 - **Share:** the link icon next to the brand name copies a link to the current project. Whoever opens it gets a copy of that board added to their projects. It's a snapshot: later changes on either side don't sync.
 - **Undo:** Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z redoes.
 
