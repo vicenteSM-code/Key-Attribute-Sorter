@@ -147,7 +147,8 @@ const blankProject = (name, words) => ({ id:uid("p"), name, bank:(words || []).m
 const LS = "brandWordSorterProjects";
 let store = null;
 try { const s = localStorage.getItem(LS); if (s) store = JSON.parse(s); } catch(e){}
-if (!store || !store.order || !store.order.length) {
+const freshVisitor = !store || !store.order || !store.order.length;
+if (freshVisitor) {
   // first run: carry over the single board from the previous version if there is one
   let first = blankProject("Brand X", DEFAULT_WORDS);
   try {
@@ -622,8 +623,11 @@ async function openSharedFromLink(){
     const p = blankProject(String(d.name || "Shared project"));
     p.bank = re(d.bank); p.trash = re(d.trash);
     p.bubbles = (Array.isArray(d.bubbles) ? d.bubbles : []).map(b => ({ id:uid("b"), items:re(b && b.items) })).filter(b => b.items.length);
-    if (Object.values(store.projects).some(x => x.name === p.name)) p.name += " (shared)";
-    store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; trashOpen = false;
+    // first visit straight from a share link: the shared board replaces the untouched sample project
+    const sample = store.order.length === 1 && store.projects[store.order[0]];
+    if (freshVisitor && sample && !sample.bubbles.length && !sample.trash.length && (H().undo.length === 0)) { delete store.projects[sample.id]; store.order = []; }
+    else if (Object.values(store.projects).some(x => x.name === p.name)) p.name += " (shared)";
+    store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; trashOpen = false; menuOpen = false;
     render(); toast("Opened shared project: " + p.name);
   } catch(e) { toast("That share link couldn't be opened"); }
 }
@@ -655,6 +659,7 @@ $("reset").addEventListener("click", () => {
 });
 cleanup(); render();
 openSharedFromLink();
+window.addEventListener("hashchange", openSharedFromLink);
 </script>
 </body>
 </html>
