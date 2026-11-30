@@ -84,7 +84,19 @@
   .pm-yes { background:var(--accent2); border-color:var(--accent2); color:var(--dark); padding:5px 12px; font-size:13px; }
   .pm-no { background:transparent; color:#fff; padding:5px 12px; font-size:13px; }
 
-  body.has-bg { background:linear-gradient(rgba(26,26,26,var(--dim,.6)), rgba(26,26,26,var(--dim,.6))), var(--bgimg) center / cover fixed no-repeat, var(--bg); }
+  body.has-bg { background-color:var(--bg); background-image:linear-gradient(rgba(26,26,26,var(--dim,.6)), rgba(26,26,26,var(--dim,.6))), var(--bgimg); background-size:cover, var(--bgsize,cover); background-position:center, var(--bgpos,center); background-repeat:no-repeat, var(--bgrep,no-repeat); background-attachment:fixed, fixed; }
+  .bgopts { padding:6px 10px 10px; display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--mute); }
+  .bgopts .lbl { text-transform:uppercase; letter-spacing:.08em; font-size:11px; }
+  .seg { display:flex; flex-wrap:wrap; gap:4px; }
+  .seg button { border:1px solid #555; background:transparent; color:#fff; padding:4px 9px; font-size:12px; border-radius:4px; }
+  .seg button:hover { border-color:var(--accent); background:transparent; color:var(--accent); }
+  .seg button.on { background:var(--accent); border-color:var(--accent); color:var(--dark); font-weight:600; }
+  .posgrid { display:grid; grid-template-columns:repeat(3, 22px); gap:3px; }
+  .posgrid button { width:22px; height:22px; padding:0; border:1px solid #555; background:transparent; border-radius:3px; }
+  .posgrid button:hover { border-color:var(--accent); background:transparent; }
+  .posgrid button.on { background:var(--accent); border-color:var(--accent); }
+  .posgrid.off { opacity:.35; pointer-events:none; }
+  .bgopts input[type=range] { width:100%; accent-color:var(--accent); }
   body.has-bg .box, body.has-bg .trash { background:rgba(26,26,26,.35); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
   body.has-bg .box.over, body.has-bg .trash.over { background:rgba(255,230,0,.12); }
   body.has-bg .bank { background:rgba(51,51,51,.7); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
@@ -302,6 +314,7 @@ function renderProjects(){
     const rb = document.createElement("button"); rb.className = "pm-act"; rb.textContent = "Remove background image";
     rb.addEventListener("click", () => { setBg(P.id, null); menuOpen = false; render(); });
     m.appendChild(rb);
+    m.appendChild(bgOptionsPanel());
   }
   const nb = document.createElement("button"); nb.className = "pm-act"; nb.textContent = "+ New project";
   nb.addEventListener("click", () => { const p = blankProject("New brand"); store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; menuOpen = false; save(); render(); brand.focus(); brand.select(); });
@@ -316,7 +329,7 @@ function renderProjects(){
       row.appendChild(Object.assign(document.createElement("span"), { textContent:"Delete “" + P.name + "” for good?" }));
       const y = document.createElement("button"); y.className = "pm-yes"; y.textContent = "Delete";
       y.addEventListener("click", () => {
-        const gone = P.id; setBg(gone, null); delete store.projects[gone]; store.order = store.order.filter(k => k !== gone);
+        const gone = P.id; setBg(gone, null); try { localStorage.removeItem(OPTK(gone)); } catch(e){} delete store.projects[gone]; store.order = store.order.filter(k => k !== gone);
         store.current = store.order[0]; P = store.projects[store.current]; confirmDel = false; menuOpen = false;
         save(); dirty.add(gone); render();
       });
@@ -615,9 +628,62 @@ function setBg(id, data){
 }
 let bgShown;
 function applyBg(){
-  const d = getBg(P.id); if (d === bgShown) return; bgShown = d;
-  document.body.classList.toggle("has-bg", !!d);
-  document.body.style.setProperty("--bgimg", d ? 'url("' + d + '")' : "none");
+  const d = getBg(P.id);
+  if (d !== bgShown) {
+    bgShown = d;
+    document.body.classList.toggle("has-bg", !!d);
+    document.body.style.setProperty("--bgimg", d ? 'url("' + d + '")' : "none");
+  }
+  const o = getBgOpt(P.id), f = FITS[o.fit] || FITS.fill, st = document.body.style;
+  st.setProperty("--bgsize", f.size); st.setProperty("--bgrep", f.rep);
+  st.setProperty("--bgpos", o.pos.replace("-", " ")); st.setProperty("--dim", o.dim);
+}
+
+/* how the image sits: fit mode, anchor point and darkness, per project */
+const FITS = {
+  fill:    { label:"Fill",     size:"cover",     rep:"no-repeat" },
+  fit:     { label:"Fit",      size:"contain",   rep:"no-repeat" },
+  stretch: { label:"Stretch",  size:"100% 100%", rep:"no-repeat" },
+  tile:    { label:"Tile",     size:"auto",      rep:"repeat" },
+  original:{ label:"Original", size:"auto",      rep:"no-repeat" },
+};
+const POS = ["left-top","center-top","right-top","left-center","center-center","right-center","left-bottom","center-bottom","right-bottom"];
+const OPTK = id => "kasBgOpt:" + id;
+function getBgOpt(id){
+  let o = {}; try { o = JSON.parse(localStorage.getItem(OPTK(id)) || "{}") || {}; } catch(e){}
+  return { fit: FITS[o.fit] ? o.fit : "fill", pos: POS.includes(o.pos) ? o.pos : "center-center", dim: typeof o.dim === "number" ? o.dim : .6 };
+}
+function setBgOpt(id, patch){
+  const o = Object.assign(getBgOpt(id), patch);
+  try { localStorage.setItem(OPTK(id), JSON.stringify(o)); } catch(e){}
+  applyBg(); return o;
+}
+function bgOptionsPanel(){
+  const o = getBgOpt(P.id), box = document.createElement("div"); box.className = "bgopts";
+  box.addEventListener("click", e => e.stopPropagation());
+  const lbl = t => Object.assign(document.createElement("div"), { className:"lbl", textContent:t });
+  box.appendChild(lbl("Image fit"));
+  const seg = document.createElement("div"); seg.className = "seg";
+  Object.entries(FITS).forEach(([k, f]) => {
+    const b = document.createElement("button"); b.textContent = f.label; b.className = o.fit === k ? "on" : "";
+    b.addEventListener("click", () => { setBgOpt(P.id, { fit:k }); renderProjects(); });
+    seg.appendChild(b);
+  });
+  box.appendChild(seg);
+  box.appendChild(lbl("Position"));
+  const grid = document.createElement("div"); grid.className = "posgrid" + (o.fit === "stretch" ? " off" : "");
+  POS.forEach(k => {
+    const b = document.createElement("button"); b.title = k.replace("-", " "); b.className = o.pos === k ? "on" : "";
+    b.addEventListener("click", () => { setBgOpt(P.id, { pos:k }); renderProjects(); });
+    grid.appendChild(b);
+  });
+  box.appendChild(grid);
+  box.appendChild(lbl("Darkness"));
+  const r = document.createElement("input"); r.type = "range"; r.min = "0"; r.max = "0.9"; r.step = "0.05"; r.value = String(o.dim);
+  r.setAttribute("aria-label", "Background darkness");
+  r.addEventListener("input", () => setBgOpt(P.id, { dim:+r.value }));
+  box.appendChild(r);
+  return box;
 }
 // shrink the picture so it stays light enough to keep in the browser
 async function shrinkImage(file){
