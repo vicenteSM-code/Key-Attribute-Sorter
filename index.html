@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Attribute Sorter</title>
+<style>
+  :root { --bg:#1a1a1a; --ink:#fff; --line:#fff; --soft:#333; --accent:#ffe600; --accent2:#ff8c00; --mute:#b2b2b2; --dark:#1a1a1a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Helvetica Neue",Arial,sans-serif; min-height:100vh; display:flex; flex-direction:column; padding:28px 32px 24px; gap:22px; }
+  header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  #brand { font-size:28px; font-weight:700; border:none; border-bottom:2px solid var(--line); background:transparent; width:min(360px,70vw); padding:2px 0; color:var(--ink); }
+  input:focus { outline:none; border-color:var(--accent) !important; }
+
+  .stage { flex:1 0 auto; display:flex; gap:28px; min-height:360px; }
+  .box { flex:1; min-width:0; overflow:hidden; border:2px solid var(--line); border-radius:6px; background:var(--bg); padding:22px; display:flex; flex-wrap:wrap; gap:34px; align-content:flex-start; align-items:center; position:relative; transition:background .15s, border-color .15s; }
+  .box.over { background:rgba(255,230,0,.07); border-color:var(--accent); }
+
+  .goo { position:absolute; inset:0; filter:url(#goo); pointer-events:none; z-index:0; }
+  .blob { position:absolute; background:#fff; border-radius:999px; }
+  .blob.over { background:var(--accent); }
+  .blob.morph { transition:left .55s cubic-bezier(.34,1.56,.64,1), top .55s cubic-bezier(.34,1.56,.64,1), width .55s cubic-bezier(.34,1.56,.64,1), height .55s cubic-bezier(.34,1.56,.64,1); }
+  .blob.pop { animation:pop .55s cubic-bezier(.34,1.56,.64,1) both; }
+  .blob.fly { border-radius:50%; transition:left .5s ease-in, top .5s ease-in, width .5s ease-in, height .5s ease-in; }
+  @keyframes pop { 0%{transform:scale(.15)} 100%{transform:scale(1)} }
+
+  .bubble { position:relative; z-index:1; color:var(--dark); border-radius:50%; padding:0; display:flex; align-items:center; justify-content:center; text-align:center; cursor:grab; touch-action:none; flex:none; }
+  .bubble.drag { position:fixed; z-index:50; pointer-events:none; background:#fff; box-shadow:0 0 0 2px var(--accent), 0 10px 30px rgba(255,230,0,.25); cursor:grabbing; margin:0; }
+  .bwords { display:flex; flex-wrap:wrap; gap:2px 6px; justify-content:center; align-content:center; }
+
+  .chip { border:2px solid var(--line); border-radius:4px; background:var(--bg); color:#fff; padding:6px 12px; font-size:15px; cursor:grab; user-select:none; touch-action:none; position:relative; }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .chip .x { display:none; margin-left:8px; color:var(--mute); cursor:pointer; font-weight:700; }
+  .bank .chip:hover .x { display:inline; }
+  .chip.plain { border:none; background:transparent; color:var(--dark); font-size:14px; font-weight:500; letter-spacing:.02em; padding:2px 7px; border-radius:999px; }
+  .chip.plain:hover { background:var(--accent); color:var(--dark); }
+  .chip.loose { z-index:1; border:none; background:transparent; color:#fff; font-size:16px; font-weight:600; padding:6px 12px; border-radius:999px; transition:background .15s, color .15s; }
+  .chip.loose:hover { color:var(--accent); }
+  .chip.loose.over { background:var(--accent); color:var(--dark); }
+  .chip.drag { position:fixed; z-index:50; pointer-events:none; border:2px solid var(--accent); color:var(--accent); background:var(--bg); box-shadow:0 8px 20px rgba(255,230,0,.25); transform:rotate(-2deg); cursor:grabbing; margin:0; }
+  .chip.plain.drag { background:#fff; color:var(--dark); }
+  .chip.enter { animation:enter .4s .22s both; }
+  @keyframes enter { from{opacity:0;transform:scale(.5)} to{opacity:1;transform:none} }
+
+  .trash { position:relative; width:210px; flex:none; border:2px dashed var(--line); border-radius:6px; display:flex; flex-direction:column; align-items:center; padding:18px 14px; gap:12px; transition:background .15s, border-color .15s; }
+  .trash.over { border-color:var(--accent); background:rgba(255,230,0,.07); }
+  .bin { position:relative; background:transparent; border:none; padding:4px; width:112px; height:128px; color:var(--ink); border-radius:6px; }
+  .bin:hover { background:transparent; color:var(--accent); }
+  .bin svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; overflow:visible; }
+  .lid { transform-origin:10px 24px; transition:transform .2s; }
+  .trash.over .lid, .trash.open .lid { transform:rotate(-28deg); }
+  .trash.over .bin { color:var(--accent); }
+  .trash.chomp .bin { animation:chomp .45s; }
+  @keyframes chomp { 0%{transform:scale(1)} 30%{transform:scale(1.18,.86)} 60%{transform:scale(.92,1.1)} 100%{transform:scale(1)} }
+  .count { position:absolute; top:0; right:-4px; min-width:24px; height:24px; border-radius:12px; background:var(--accent); color:var(--dark); font-size:13px; font-weight:700; display:flex; align-items:center; justify-content:center; padding:0 6px; }
+  .mute { position:absolute; top:8px; right:8px; width:24px; height:24px; padding:0; border:none; background:transparent; color:var(--mute); opacity:.7; display:flex; align-items:center; justify-content:center; }
+  .mute:hover { background:transparent; color:var(--accent); opacity:1; }
+  .mute svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .trashlist { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-height:260px; overflow:auto; width:100%; }
+  .trashhint { font-size:12px; color:var(--mute); text-align:center; }
+
+  .bank-wrap { display:flex; flex-direction:column; gap:10px; }
+  .bank-head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .bank-head input[type=text] { border:2px solid var(--line); border-radius:4px; padding:8px 10px; font-size:15px; background:var(--bg); color:#fff; width:min(280px,60vw); }
+  button { border:2px solid var(--line); background:var(--line); color:var(--dark); border-radius:4px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--ink); }
+  button:hover { background:var(--accent); border-color:var(--accent); color:var(--dark); }
+  .bank { border:2px dashed var(--line); border-radius:6px; padding:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; align-content:flex-start; min-height:120px; background:var(--soft); transition:background .15s, border-color .15s; }
+  .bank.over { background:rgba(255,230,0,.12); border-color:var(--accent); }
+  .proj { position:relative; display:flex; align-items:center; gap:4px; }
+  #projbtn { border:none; background:transparent; color:var(--mute); width:30px; height:30px; padding:0; border-radius:6px; display:flex; align-items:center; justify-content:center; }
+  #projbtn:hover { background:#333; color:var(--accent); }
+  #projbtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #projmenu { position:absolute; top:calc(100% + 8px); left:0; z-index:60; min-width:260px; background:#262626; border:1px solid #444; border-radius:8px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,.45); display:flex; flex-direction:column; }
+  #projmenu[hidden] { display:none; }
+  .pm-item, .pm-act { border:none; background:transparent; color:#fff; text-align:left; padding:8px 10px; border-radius:5px; font-size:14px; }
+  .pm-item:hover, .pm-act:hover { background:#333; color:#fff; }
+  .pm-item.on { color:var(--accent); font-weight:700; }
+  .pm-act { color:var(--mute); }
+  .pm-act.del:hover { color:var(--accent2); }
+  .pm-sep { height:1px; background:#444; margin:6px 2px; }
+  .pm-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; font-size:13px; color:#fff; }
+  .pm-confirm span { flex-basis:100%; }
+  .pm-yes { background:var(--accent2); border-color:var(--accent2); color:var(--dark); padding:5px 12px; font-size:13px; }
+  .pm-no { background:transparent; color:#fff; padding:5px 12px; font-size:13px; }
+
+  .bundle { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0; position:relative; cursor:grab; user-select:none; touch-action:none; border-radius:999px; transition:border-color .15s, background .15s; }
+  .bundle.z-bank, .bundle.z-trash { border:2px solid var(--line); padding:3px 8px; background:var(--bg); flex-wrap:nowrap; align-self:center; }
+  .bundle.z-bank .chip.sub, .bundle.z-trash .chip.sub { font-weight:600; }
+  .bundle.z-bank:hover { border-color:var(--accent); }
+  .bundle.z-loose { z-index:1; border:1.5px solid var(--line); padding:3px 8px; }
+  .bundle.z-inb { border:1.5px solid var(--dark); padding:1px 4px; margin:2px 0; border-radius:12px; justify-content:center; }
+  .chip.sub { border:none; background:transparent; color:#fff; padding:4px 7px; font-size:15px; border-radius:999px; }
+  .chip.sub:hover { color:var(--accent); }
+  .bundle.z-loose .chip.sub { font-size:16px; font-weight:600; }
+  .chip.plain.sub { color:var(--dark); font-size:14px; padding:2px 6px; }
+  .chip.plain.sub:hover { background:var(--accent); color:var(--dark); }
+  .bundle > .x { display:none; margin:0 4px; color:var(--mute); cursor:pointer; font-weight:700; }
+  .bank .bundle:hover > .x { display:inline; }
+  .bank .chip.over, .bundle.z-bank.over { border-color:var(--accent); background:rgba(255,230,0,.15); }
+  .bundle.z-loose.over { border-color:var(--accent); background:var(--accent); }
+  .bundle.z-loose.over .chip.sub { color:var(--dark); }
+  .bundle.drag { position:fixed; z-index:50; pointer-events:none; border-color:var(--accent); background:var(--bg); box-shadow:0 8px 20px rgba(255,230,0,.25); margin:0; cursor:grabbing; }
+  .bundle.z-inb.drag { background:#fff; }
+  @media (max-width:760px){ body{padding:18px;} .stage{flex-direction:column;} .trash{width:100%;} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="goo" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/></filter></defs></svg>
+<header>
+  <div class="proj">
+    <input id="brand" value="Brand X" aria-label="Project name" spellcheck="false">
+    <button id="projbtn" title="Projects" aria-label="Projects"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div id="projmenu" hidden></div>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="box" id="box" data-drop="box"></div>
+  <aside class="trash" id="trash" data-drop="trash"></aside>
+</main>
+
+<section class="bank-wrap">
+  <div class="bank-head">
+    <input type="text" id="newWord" aria-label="Add words">
+    <button id="add">Add</button>
+    <button id="reset" class="ghost">Reset</button>
+  </div>
+  <div class="bank" data-drop="bank" id="bank"></div>
+</section>
+
+<script>
+const DEFAULT_WORDS = ["Warm","Bold","Playful","Trustworthy","Premium","Human","Modern","Calm","Energetic","Honest","Curious","Confident","Minimal","Rebellious","Friendly","Precise","Nordic","Intimate","Authentic","Innovative","Refined","Approachable","Dynamic","Timeless"];
+const uid = (p) => (p || "i") + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const item = (words) => ({ id:uid("i"), words });
+const blankProject = (name, words) => ({ id:uid("p"), name, bank:(words || []).map(w => item([w])), loose:[], bubbles:[], trash:[] });
+
+/* ---------- state: several projects, one per brand ---------- */
+const LS = "brandWordSorterProjects";
+let store = null;
+try { const s = localStorage.getItem(LS); if (s) store = JSON.parse(s); } catch(e){}
+if (!store || !store.order || !store.order.length) {
+  // first run: carry over the single board from the previous version if there is one
+  let first = blankProject("Brand X", DEFAULT_WORDS);
+  try {
+    const old = JSON.parse(localStorage.getItem("brandWordSorter4") || "null");
+    if (old) {
+      first.name = old.brand || "Brand X";
+      first.bank = (old.bank || []).map(w => item([w]));
+      first.loose = (old.loose || []).map(w => item([w]));
+      first.trash = (old.trash || []).map(w => item([w]));
+      first.bubbles = (old.bubbles || []).map(b => ({ id:b.id, items:(b.words || []).map(w => item([w])) }));
+    }
+  } catch(e){}
+  store = { current:first.id, order:[first.id], projects:{ [first.id]:first } };
+}
+let P = store.projects[store.current] || store.projects[store.order[0]];
+store.current = P.id;
+
+/* ---------- persistence: browser always; private per-user database when the page has one ---------- */
+let db = null, me = null, dirty = new Set(), metaDirty = false, saveTimer = null, writing = false;
+function save(){
+  try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e){}
+  dirty.add(P.id); metaDirty = true;
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700);
+}
+async function flush(){
+  if (!db || !me || writing) return;
+  writing = true;
+  try {
+    const col = db.collection("data/users/" + me);
+    for (const id of [...dirty]) {
+      dirty.delete(id);
+      const p = store.projects[id];
+      if (p) await col.doc(id).set({ name:p.name, json:JSON.stringify(p), updated:Date.now() });
+      else await col.doc(id).delete();
+    }
+    if (metaDirty) { metaDirty = false; await col.doc("meta").set({ current:store.current, order:store.order }); }
+  } catch(e){ /* stays in the browser copy */ }
+  writing = false;
+  if (dirty.size || metaDirty) flush();
+}
+(async () => {
+  try {
+    const [d, u] = await Promise.all([window.claude && claude.use ? claude.use("db") : null, window.claude && claude.use ? claude.use("user") : null]);
+    if (!d || !u) return;
+    const id = await u.id(); if (!id) return;
+    const snap = await d.collection("data/users/" + id).get();
+    db = d; me = id;
+    const docs = {}; snap.docs.forEach(x => docs[x.id] = x.data());
+    const meta = docs.meta; delete docs.meta;
+    const ids = Object.keys(docs);
+    if (ids.length) {
+      const projects = {};
+      ids.forEach(k => { try { projects[k] = JSON.parse(docs[k].json); } catch(e){} });
+      const order = ((meta && meta.order) || []).filter(k => projects[k]);
+      Object.keys(projects).forEach(k => { if (!order.includes(k)) order.push(k); });
+      store = { projects, order, current:(meta && projects[meta.current]) ? meta.current : order[0] };
+      P = store.projects[store.current];
+      try { localStorage.setItem(LS, JSON.stringify(store)); } catch(e){}
+      render();
+    } else {
+      store.order.forEach(k => dirty.add(k)); metaDirty = true; flush();
+    }
+  } catch(e){}
+})();
+
+/* ---------- helpers ---------- */
+let trashOpen = false, chomp = false, menuOpen = false, confirmDel = false;
+let fx = { anim:new Set(), enter:new Set() };
+const $ = id => document.getElementById(id);
+const gooEl = document.createElement("div"); gooEl.className = "goo";
+const boxEl = $("box"), trashEl = $("trash"), bankEl = $("bank"), brand = $("brand");
+
+const allWords = () => [P.bank, P.loose, P.trash, ...P.bubbles.map(b => b.items)].flat().flatMap(i => i.words);
+const bubbleById = id => P.bubbles.find(b => b.id === id);
+function locate(id){
+  for (const [zone, arr] of [["bank",P.bank],["loose",P.loose],["trash",P.trash]]) { const i = arr.findIndex(x => x.id === id); if (i > -1) return { zone, arr, idx:i, it:arr[i] }; }
+  for (const b of P.bubbles) { const i = b.items.findIndex(x => x.id === id); if (i > -1) return { zone:"b:" + b.id, arr:b.items, idx:i, it:b.items[i] }; }
+  return null;
+}
+// take a whole item, or one word out of a bundle
+function take(info){
+  const L = locate(info.itemId); if (!L) return null;
+  if (info.word == null || L.it.words.length === 1) { L.arr.splice(L.idx, 1); return L.it; }
+  L.it.words.splice(L.it.words.indexOf(info.word), 1);
+  return item([info.word]);
+}
+// bubbles need two or more things fused; a bubble left with one dissolves
+function cleanup(){
+  // once things are fused into a bubble, bundle outlines dissolve: the bubble holds single words
+  for (const arr of [P.bank, P.loose, P.trash, ...P.bubbles.map(b => b.items)]) for (let i = arr.length - 1; i >= 0; i--) if (!arr[i].words.length) arr.splice(i, 1);
+  // everything on the board is a bubble, a single word included
+  P.loose.splice(0).forEach(it => P.bubbles.push({ id:uid("b"), items:[it] }));
+  P.bubbles = P.bubbles.filter(b => b.items.length > 0);
+  P.bubbles.forEach(b => { if (b.items.some(i => i.words.length > 1)) b.items = b.items.flatMap(i => i.words.length > 1 ? i.words.map(w => item([w])) : [i]); });
+}
+
+/* ---------- rendering ---------- */
+function wordEl(it, word, cls){
+  const c = document.createElement("div"); c.className = "chip " + cls + (fx.enter.has(word) ? " enter" : ""); c.textContent = word;
+  c.addEventListener("pointerdown", e => { e.stopPropagation(); startDrag(e, c, { kind:"item", itemId:it.id, word: it.words.length > 1 ? word : null }); });
+  return c;
+}
+function delBtn(it){
+  const x = document.createElement("span"); x.className = "x"; x.textContent = "×"; x.title = it.words.length > 1 ? "Delete bundle" : "Delete word";
+  x.addEventListener("pointerdown", e => e.stopPropagation());
+  x.addEventListener("click", e => { e.stopPropagation(); const L = locate(it.id); if (L) L.arr.splice(L.idx, 1); render(); });
+  return x;
+}
+// zone: bank | loose | inb (inside a bubble) | trash
+function itemEl(it, zone){
+  const target = zone === "bank" || zone === "loose";
+  if (it.words.length === 1) {
+    const cls = { bank:"", trash:"", loose:"loose", inb:"plain" }[zone];
+    const c = wordEl(it, it.words[0], cls);
+    if (target) c.dataset.drop = "i:" + it.id;
+    if (zone === "bank") c.appendChild(delBtn(it));
+    return c;
+  }
+  const g = document.createElement("div"); g.className = "bundle z-" + zone; if (target) g.dataset.drop = "i:" + it.id;
+  it.words.forEach(w => g.appendChild(wordEl(it, w, zone === "inb" ? "plain sub" : "sub")));
+  if (zone === "bank") g.appendChild(delBtn(it));
+  g.addEventListener("pointerdown", e => { e.stopPropagation(); startDrag(e, g, { kind:"item", itemId:it.id, word:null }); });
+  return g;
+}
+
+function renderProjects(){
+  brand.value = P.name;
+  const m = $("projmenu"); m.hidden = !menuOpen; m.innerHTML = "";
+  if (!menuOpen) return;
+  store.order.forEach(id => {
+    const p = store.projects[id], b = document.createElement("button");
+    b.className = "pm-item" + (id === P.id ? " on" : ""); b.textContent = p.name || "Untitled";
+    b.addEventListener("click", () => { store.current = id; P = p; menuOpen = false; confirmDel = false; trashOpen = false; save(); render(); });
+    m.appendChild(b);
+  });
+  const hr = document.createElement("div"); hr.className = "pm-sep"; m.appendChild(hr);
+  const nb = document.createElement("button"); nb.className = "pm-act"; nb.textContent = "+ New project";
+  nb.addEventListener("click", () => { const p = blankProject("New brand"); store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; menuOpen = false; save(); render(); brand.focus(); brand.select(); });
+  m.appendChild(nb);
+  if (store.order.length > 1) {
+    if (!confirmDel) {
+      const db_ = document.createElement("button"); db_.className = "pm-act del"; db_.textContent = "Delete this project";
+      db_.addEventListener("click", () => { confirmDel = true; render(); });
+      m.appendChild(db_);
+    } else {
+      const row = document.createElement("div"); row.className = "pm-confirm";
+      row.appendChild(Object.assign(document.createElement("span"), { textContent:"Delete “" + P.name + "” for good?" }));
+      const y = document.createElement("button"); y.className = "pm-yes"; y.textContent = "Delete";
+      y.addEventListener("click", () => {
+        const gone = P.id; delete store.projects[gone]; store.order = store.order.filter(k => k !== gone);
+        store.current = store.order[0]; P = store.projects[store.current]; confirmDel = false; menuOpen = false;
+        save(); dirty.add(gone); render();
+      });
+      const n = document.createElement("button"); n.className = "pm-no"; n.textContent = "Keep";
+      n.addEventListener("click", () => { confirmDel = false; render(); });
+      row.append(y, n); m.appendChild(row);
+    }
+  }
+}
+
+// bubble area is proportional to its word count: diameter = unit x sqrt(words).
+// The unit is shared by all bubbles and set by whichever one needs the most room, so text always fits.
+const fits = (el, d) => { const ws = el.firstChild; el.style.width = el.style.height = d + "px"; ws.style.maxWidth = Math.round(d * .74) + "px"; const r = ws.getBoundingClientRect(); return Math.hypot(r.width, r.height) + 22 <= d; };
+function sizeBubbles(){
+  const els = [...boxEl.querySelectorAll(".bubble")]; if (!els.length) return;
+  const maxD = Math.max(110, boxEl.clientWidth - 48);
+  const n = el => Math.max(1, (bubbleById(el.dataset.drop.slice(2)) || { items:[] }).items.reduce((a, i) => a + i.words.length, 0));
+  let unit = 96;
+  els.forEach(el => { let d = Math.round(unit * Math.sqrt(n(el))); while (!fits(el, d) && d < 2000) d += 8; unit = Math.max(unit, d / Math.sqrt(n(el))); });
+  const biggest = Math.max(...els.map(n));
+  unit = Math.min(unit, maxD / Math.sqrt(biggest));
+  els.forEach(el => {
+    const d = Math.round(unit * Math.sqrt(n(el)));
+    el.style.borderRadius = "";
+    if (!fits(el, d)) { el.firstChild.style.maxWidth = Math.round(d * .8) + "px"; el.style.height = Math.max(d, el.firstChild.getBoundingClientRect().height + 60) + "px"; el.style.borderRadius = d / 2 + "px"; }
+  });
+}
+function bubbleSize(b){
+  const words = b.items.flatMap(i => i.words), bundles = b.items.filter(i => i.words.length > 1).length;
+  const maxD = Math.max(100, boxEl.clientWidth - 48), n = words.join("").length;
+  return Math.round(Math.min(340, maxD, Math.max(118, 62 + 15 * Math.sqrt(n * 2.2 + words.length * 4 + bundles * 14))));
+}
+
+/* ---------- undo / redo (per project) ---------- */
+const hist = {}, H = () => hist[P.id] || (hist[P.id] = { undo:[], redo:[], last:null });
+const snapOf = () => JSON.stringify({ bank:P.bank, loose:P.loose, bubbles:P.bubbles, trash:P.trash });
+let restoring = false;
+function record(){
+  const h = H(), s = snapOf();
+  if (h.last !== null && s !== h.last && !restoring) { h.undo.push(h.last); if (h.undo.length > 200) h.undo.shift(); h.redo = []; }
+  h.last = s;
+}
+function step(dir){
+  const h = H(), from = dir < 0 ? h.undo : h.redo, to = dir < 0 ? h.redo : h.undo;
+  if (!from.length) return;
+  to.push(h.last);
+  const s = from.pop(); Object.assign(P, JSON.parse(s)); h.last = s;
+  fx = { anim:new Set(P.bubbles.map(b => b.id)), enter:new Set() };
+  restoring = true; render(); restoring = false;
+}
+document.addEventListener("keydown", e => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k !== "z" && k !== "y") return;
+  if (e.target.closest && e.target.closest("input, textarea, [contenteditable]")) return;  // typing keeps its own undo
+  if (drag) return;
+  e.preventDefault();
+  step(k === "y" || e.shiftKey ? 1 : -1);
+});
+
+function render(){
+  record();
+  renderProjects();
+
+  const prev = {};
+  boxEl.querySelectorAll(".bubble").forEach(el => { prev[el.dataset.drop.slice(2)] = rel(el.getBoundingClientRect()); });
+  boxEl.innerHTML = ""; boxEl.appendChild(gooEl); gooEl.innerHTML = "";
+  P.bubbles.forEach(b => {
+    const el = document.createElement("div"); el.className = "bubble"; el.dataset.drop = "b:" + b.id;
+    const ws = document.createElement("div"); ws.className = "bwords";
+    b.items.forEach(it => ws.appendChild(itemEl(it, "inb")));
+    el.appendChild(ws);
+    el.addEventListener("pointerdown", e => startDrag(e, el, { kind:"bubble", id:b.id }));
+    boxEl.appendChild(el);
+  });
+  P.loose.forEach(it => boxEl.appendChild(itemEl(it, "loose")));
+  sizeBubbles();
+  buildBlobs(prev);
+
+  trashEl.innerHTML = "";
+  trashEl.classList.toggle("open", trashOpen);
+  const bin = document.createElement("button"); bin.className = "bin"; bin.title = trashOpen ? "Close trash" : "Open trash to get words back";
+  bin.innerHTML = '<svg viewBox="0 0 64 80"><g class="lid"><path d="M8 24H56"/><path d="M26 24V16H38V24"/></g><path d="M13 30L17 72H47L51 30"/><path d="M26 38V64M32 38V64M38 38V64"/></svg>';
+  const tc = P.trash.reduce((a, i) => a + i.words.length, 0);
+  if (tc) { const n = document.createElement("span"); n.className = "count"; n.textContent = tc; bin.appendChild(n); }
+  bin.addEventListener("click", () => { trashOpen = !trashOpen; render(); });
+  trashEl.appendChild(bin);
+  const mu = document.createElement("button"); mu.className = "mute"; mu.title = muted ? "Sound off" : "Sound on"; mu.setAttribute("aria-label", mu.title);
+  mu.innerHTML = '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4z"/>' + (muted ? '<path d="M23 9l-6 6M17 9l6 6"/>' : '<path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>') + '</svg>';
+  mu.addEventListener("click", () => { muted = !muted; try { localStorage.setItem("brandWordSorterMuted", muted ? "1" : ""); } catch(e){} render(); });
+  trashEl.appendChild(mu);
+  if (trashOpen) {
+    if (P.trash.length) { const l = document.createElement("div"); l.className = "trashlist"; P.trash.forEach(it => l.appendChild(itemEl(it, "trash"))); trashEl.appendChild(l); }
+    else { const h = document.createElement("div"); h.className = "trashhint"; h.textContent = "Empty"; trashEl.appendChild(h); }
+  }
+  if (chomp) { playTrash(); trashEl.classList.add("chomp"); chomp = false; setTimeout(() => trashEl.classList.remove("chomp"), 500); }
+
+  bankEl.innerHTML = ""; P.bank.forEach(it => bankEl.appendChild(itemEl(it, "bank")));
+  save();
+  fx = { anim:new Set(), enter:new Set() };
+}
+
+/* trash sound (synthesised with Web Audio: lid clink, paper crunch, low thud) */
+let actx = null, muted = false;
+try { muted = !!localStorage.getItem("brandWordSorterMuted"); } catch(e){}
+function audio(){
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+window.addEventListener("pointerdown", () => { try { audio(); } catch(e){} }, { capture:true });
+function playTrash(){
+  if (muted) return;
+  let c; try { c = audio(); } catch(e){ return; } if (!c) return;
+  const t0 = c.currentTime + .01, out = c.createGain(); out.gain.value = .55; out.connect(c.destination);
+  // lid clink
+  [1760, 2640].forEach((f, i) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(i ? .05 : .09, t0 + .004); g.gain.exponentialRampToValueAtTime(.0001, t0 + .14);
+    o.connect(g).connect(out); o.start(t0); o.stop(t0 + .16);
+  });
+  // paper crunch: short filtered noise grains
+  const len = Math.floor(c.sampleRate * .05), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  for (let k = 0; k < 7; k++) {
+    const t = t0 + .07 + k * .028 + Math.random() * .012, n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    n.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 1800 + Math.random() * 2600; bp.Q.value = 1.4;
+    const a = .22 * (1 - k / 9);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + .035 + Math.random() * .02);
+    n.connect(bp).connect(g).connect(out); n.start(t); n.stop(t + .06);
+  }
+  // low thud as it lands
+  const o = c.createOscillator(), g = c.createGain(), tt = t0 + .2;
+  o.type = "sine"; o.frequency.setValueAtTime(140, tt); o.frequency.exponentialRampToValueAtTime(48, tt + .16);
+  g.gain.setValueAtTime(0, tt); g.gain.linearRampToValueAtTime(.6, tt + .006); g.gain.exponentialRampToValueAtTime(.0001, tt + .22);
+  o.connect(g).connect(out); o.start(tt); o.stop(tt + .25);
+}
+
+/* absorb sound: a soft liquid "bloop"; bigger bubbles sound deeper */
+function playAbsorb(count, isNew, vol){
+  if (muted) return;
+  let c; try { c = audio(); } catch(e){ return; } if (!c) return;
+  const t0 = c.currentTime + (isNew ? .05 : .28);   // lands as the flying blob merges
+  const base = 520 / Math.pow(Math.max(2, count), .35);
+  const out = c.createGain(); out.gain.value = .5 * (vol || 1);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400; lp.Q.value = .7;
+  lp.connect(out).connect(c.destination);
+  // main bloop: quick upward sweep, like a bubble closing
+  const o = c.createOscillator(), g = c.createGain(); o.type = "sine";
+  o.frequency.setValueAtTime(base * .55, t0); o.frequency.exponentialRampToValueAtTime(base * 1.6, t0 + .07); o.frequency.exponentialRampToValueAtTime(base * 1.25, t0 + .16);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.55, t0 + .012); g.gain.exponentialRampToValueAtTime(.0001, t0 + .2);
+  o.connect(g).connect(lp); o.start(t0); o.stop(t0 + .22);
+  // soft body underneath
+  const b = c.createOscillator(), bg = c.createGain(); b.type = "sine";
+  b.frequency.setValueAtTime(base * .5, t0); b.frequency.exponentialRampToValueAtTime(base * .7, t0 + .1);
+  bg.gain.setValueAtTime(0, t0); bg.gain.linearRampToValueAtTime(.3, t0 + .015); bg.gain.exponentialRampToValueAtTime(.0001, t0 + .18);
+  b.connect(bg).connect(lp); b.start(t0); b.stop(t0 + .2);
+  // tiny wet tail: a second, smaller droplet
+  const d = c.createOscillator(), dg = c.createGain(), td = t0 + .09; d.type = "sine";
+  d.frequency.setValueAtTime(base * 1.9, td); d.frequency.exponentialRampToValueAtTime(base * 2.6, td + .04);
+  dg.gain.setValueAtTime(0, td); dg.gain.linearRampToValueAtTime(.12, td + .006); dg.gain.exponentialRampToValueAtTime(.0001, td + .07);
+  d.connect(dg).connect(lp); d.start(td); d.stop(td + .08);
+}
+
+
+
+/* ---------- bubble blobs (the goo layer) ---------- */
+const rel = r => { const b = boxEl.getBoundingClientRect(); return { l:r.left - b.left - boxEl.clientLeft, t:r.top - b.top - boxEl.clientTop, w:r.width, h:r.height }; };
+const put = (el, R) => { el.style.left = R.l + "px"; el.style.top = R.t + "px"; el.style.width = R.w + "px"; el.style.height = R.h + "px"; };
+let blobs = {};
+const ro = new ResizeObserver(() => placeBlobs());
+function placeBlobs(){ boxEl.querySelectorAll(".bubble").forEach(el => { const bl = blobs[el.dataset.drop.slice(2)]; if (bl && !bl.classList.contains("morph")) put(bl, rel(el.getBoundingClientRect())); }); }
+function buildBlobs(prev){
+  blobs = {}; ro.disconnect();
+  boxEl.querySelectorAll(".bubble").forEach(el => {
+    const id = el.dataset.drop.slice(2), R = rel(el.getBoundingClientRect());
+    const bl = document.createElement("div"); bl.className = "blob";
+    put(bl, R); gooEl.appendChild(bl); blobs[id] = bl; ro.observe(el);
+    if (fx.pop === id) bl.classList.add("pop");
+    else if (fx.anim.has(id) && prev[id]) { put(bl, prev[id]); bl.getBoundingClientRect(); bl.classList.add("morph"); put(bl, R); setTimeout(() => bl.classList.remove("morph"), 600); }
+  });
+  if (fx.absorb && bubbleById(fx.absorb)) playAbsorb(bubbleById(fx.absorb).items.flatMap(i => i.words).length, !!fx.pop);
+  (fx.fly || []).forEach(f0 => {
+    if (!blobs[f0.to]) return;
+    const f = document.createElement("div"); f.className = "blob fly"; put(f, rel(f0.rect)); gooEl.appendChild(f);
+    const T = rel(boxEl.querySelector('[data-drop="b:' + f0.to + '"]').getBoundingClientRect());
+    f.getBoundingClientRect();
+    put(f, { l:T.l + T.w/2 - 18, t:T.t + T.h/2 - 18, w:36, h:36 });
+    setTimeout(() => f.remove(), 560);
+  });
+}
+
+/* ---------- drag & drop ---------- */
+let drag = null;
+function dropAt(x, y){
+  const own = drag.info.kind === "bubble" ? "b:" + drag.info.id : (drag.info.word == null ? "i:" + drag.info.itemId : null);
+  for (const el of document.elementsFromPoint(x, y)) {
+    const d = el.closest && el.closest("[data-drop]");
+    if (d && d.dataset.drop !== own) return d;
+  }
+  return null;
+}
+function startDrag(e, el, info){
+  if (e.button !== undefined && e.button !== 0) return;
+  if (e.target.closest(".x")) return;
+  const r = el.getBoundingClientRect();
+  const ghost = el.cloneNode(true); ghost.classList.add("drag"); ghost.classList.remove("over");
+  ghost.querySelectorAll(".enter").forEach(c => c.classList.remove("enter"));
+  ghost.style.left = r.left + "px"; ghost.style.top = r.top + "px"; ghost.style.width = r.width + "px";
+  document.body.appendChild(ghost); el.style.opacity = .25;
+  drag = { ghost, info, el, dx:e.clientX - r.left, dy:e.clientY - r.top, sx:e.clientX, sy:e.clientY, moved:false };
+  window.addEventListener("pointermove", moveDrag); window.addEventListener("pointerup", endDrag); window.addEventListener("pointercancel", endDrag);
+  e.preventDefault();
+}
+function clearOver(){ document.querySelectorAll(".over").forEach(n => n.classList.remove("over")); }
+function moveDrag(e){
+  if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 4) drag.moved = true;
+  drag.ghost.style.left = (e.clientX - drag.dx) + "px"; drag.ghost.style.top = (e.clientY - drag.dy) + "px";
+  clearOver();
+  const t = dropAt(e.clientX, e.clientY);
+  if (t && t !== drag.el) { t.classList.add("over"); const d = t.dataset.drop; if (d.startsWith("b:") && blobs[d.slice(2)]) blobs[d.slice(2)].classList.add("over"); }
+}
+function endDrag(e){
+  window.removeEventListener("pointermove", moveDrag); window.removeEventListener("pointerup", endDrag); window.removeEventListener("pointercancel", endDrag);
+  const t = dropAt(e.clientX, e.clientY), to = t ? t.dataset.drop : null, tRect = t ? t.getBoundingClientRect() : null;
+  const info = drag.info, moved = drag.moved, gr = drag.ghost.getBoundingClientRect();
+  drag.ghost.remove(); clearOver(); drag = null;
+  fx = { anim:new Set(), enter:new Set(), fly:[] };
+
+  if (info.kind === "item") {
+    const L = locate(info.itemId); if (!L) { render(); return; }
+    if (!moved) {
+      if (L.zone === "trash") { L.arr.splice(L.idx, 1); P.bank.push(L.it); }
+      render(); return;
+    }
+    if (!to) { render(); return; }
+    const whole = info.word == null || L.it.words.length === 1;
+    const enter = it => it.words.forEach(w => fx.enter.add(w));
+    if (to === "bank") {
+      if (!(whole && L.zone === "bank")) P.bank.push(take(info));
+    } else if (to === "trash") {
+      P.trash.push(take(info)); chomp = true;
+    } else if (to === "box") {
+      // anything dropped on the board becomes a bubble of its own
+      const alone = whole && L.zone.startsWith("b:") && bubbleById(L.zone.slice(2)).items.length === 1;
+      if (!alone) {
+        const it = take(info), nb = { id:uid("b"), items:[it] }; P.bubbles.push(nb);
+        enter(it); fx.pop = nb.id; fx.absorb = nb.id; fx.fly.push({ rect:gr, to:nb.id });
+      }
+    } else if (to.startsWith("b:")) {
+      const tb = bubbleById(to.slice(2));
+      if (tb && !(whole && L.zone === to)) { const it = take(info); tb.items.push(it); enter(it); fx.anim.add(tb.id); fx.fly.push({ rect:gr, to:tb.id }); fx.absorb = tb.id; }
+    } else if (to.startsWith("i:")) {
+      const tid = to.slice(2), T0 = locate(tid);
+      if (T0 && tid !== info.itemId) {
+        const it = take(info), T = locate(tid);
+        if (T.zone === "bank") {
+          // bundling in the bank: the words join the target into one bundle
+          it.words.forEach(w => { if (!T.it.words.includes(w)) T.it.words.push(w); });
+          playAbsorb(T.it.words.length, true, .6);
+        } else if (T.zone === "loose") {
+          // two things fused in the box become a bubble
+          T.arr.splice(T.idx, 1);
+          const nb = { id:uid("b"), items:[T.it, it] }; P.bubbles.push(nb);
+          enter(T.it); enter(it); fx.pop = nb.id; fx.absorb = nb.id;
+          fx.fly.push({ rect:gr, to:nb.id }, { rect:tRect, to:nb.id });
+        }
+      }
+    }
+    if (L.zone.startsWith("b:")) fx.anim.add(L.zone.slice(2));
+  } else {
+    const b = bubbleById(info.id);
+    if (b && moved && to) {
+      const drop = () => { P.bubbles = P.bubbles.filter(x => x !== b); };
+      if (to.startsWith("b:")) {
+        const tb = bubbleById(to.slice(2));
+        if (tb) { b.items.forEach(i => i.words.forEach(w => fx.enter.add(w))); tb.items.push(...b.items); drop(); fx.anim.add(tb.id); fx.fly.push({ rect:gr, to:tb.id }); fx.absorb = tb.id; }
+      } else if (to.startsWith("i:")) {
+        const T = locate(to.slice(2));
+        if (T && T.zone === "loose") { T.arr.splice(T.idx, 1); b.items.push(T.it); T.it.words.forEach(w => fx.enter.add(w)); fx.anim.add(b.id); fx.absorb = b.id; }
+        else if (T && T.zone === "bank") { P.bank.push(...b.items); drop(); }
+      } else if (to === "trash") { P.trash.push(...b.items); chomp = true; drop(); }
+      else if (to === "bank") { P.bank.push(...b.items); drop(); }
+    }
+  }
+  cleanup(); render();
+}
+
+/* keep bubbles inside the box when the window changes size */
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 120); });
+
+/* ---------- controls ---------- */
+brand.addEventListener("input", () => { P.name = brand.value; save(); });
+$("projbtn").addEventListener("click", e => { e.stopPropagation(); menuOpen = !menuOpen; confirmDel = false; renderProjects(); });
+document.addEventListener("click", e => { if (menuOpen && !e.target.closest(".proj")) { menuOpen = false; confirmDel = false; renderProjects(); } });
+function addWords(){
+  const inp = $("newWord");
+  const all = allWords().map(w => w.toLowerCase());
+  inp.value.split(",").map(s => s.trim()).filter(Boolean).forEach(w => { if (!all.includes(w.toLowerCase())) { P.bank.push(item([w])); all.push(w.toLowerCase()); } });
+  inp.value = ""; render();
+}
+$("add").addEventListener("click", addWords);
+$("newWord").addEventListener("keydown", e => { if (e.key === "Enter") addWords(); });
+$("reset").addEventListener("click", () => {
+  P.bubbles.forEach(b => P.bank.push(...b.items)); P.bubbles = [];
+  P.bank.push(...P.loose, ...P.trash); P.loose = []; P.trash = []; render();
+});
+cleanup(); render();
+</script>
+</body>
+</html>

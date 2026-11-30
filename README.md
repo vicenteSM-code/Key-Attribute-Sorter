@@ -1,0 +1,19 @@
+# Key Attribute Sorter
+
+A workshop tool from Sonic Minds for sorting the words that describe a brand into attributes.
+
+- **Word bank (bottom):** add words, then drop words onto each other to bundle them before the workshop.
+- **Board (left):** everything dropped here becomes a bubble. Drop words, bundles or bubbles onto a bubble to fuse them. Bubble area grows with the number of words.
+- **Trash (right):** drop anything on the bin to discard it. Click the bin to open it and get words back. A speaker icon mutes the sounds.
+- **Projects:** use the arrow next to the brand name to switch projects, create one or delete one. There is one project per brand.
+- **Undo:** Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z redoes.
+
+The tool is a single self-contained `index.html` with no build step and no dependencies. Projects are saved in the browser (`localStorage`), so they stay on the device and browser you used.
+
+## Run locally
+
+Open `index.html` in a browser.
+
+## Hosting
+
+This repo is served with GitHub Pages from the `main` branch root.
