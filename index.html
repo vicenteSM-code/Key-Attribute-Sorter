@@ -33,7 +33,7 @@
   .chip .x { display:none; margin-left:8px; color:var(--mute); cursor:pointer; font-weight:700; }
   .bank .chip:hover .x { display:inline; }
   .chip.plain { border:none; background:transparent; color:var(--dark); font-size:14px; font-weight:500; letter-spacing:.02em; padding:2px 7px; border-radius:999px; }
-  .chip.plain:hover { background:var(--accent); color:var(--dark); }
+  body.shift .chip.plain:hover { background:var(--accent); color:var(--dark); }
   .chip.loose { z-index:1; border:none; background:transparent; color:#fff; font-size:16px; font-weight:600; padding:6px 12px; border-radius:999px; transition:background .15s, color .15s; }
   .chip.loose:hover { color:var(--accent); }
   .chip.loose.over { background:var(--accent); color:var(--dark); }
@@ -91,10 +91,10 @@
   .bundle.z-loose { z-index:1; border:1.5px solid var(--line); padding:3px 8px; }
   .bundle.z-inb { border:1.5px solid var(--dark); padding:1px 4px; margin:2px 0; border-radius:12px; justify-content:center; }
   .chip.sub { border:none; background:transparent; color:#fff; padding:4px 7px; font-size:15px; border-radius:999px; }
-  .chip.sub:hover { color:var(--accent); }
+  body.shift .chip.sub:hover { color:var(--accent); }
   .bundle.z-loose .chip.sub { font-size:16px; font-weight:600; }
   .chip.plain.sub { color:var(--dark); font-size:14px; padding:2px 6px; }
-  .chip.plain.sub:hover { background:var(--accent); color:var(--dark); }
+  body.shift .chip.plain.sub:hover { background:var(--accent); color:var(--dark); }
   .bundle > .x { display:none; margin:0 4px; color:var(--mute); cursor:pointer; font-weight:700; }
   .bank .bundle:hover > .x { display:inline; }
   .bank .chip.over, .bundle.z-bank.over { border-color:var(--accent); background:rgba(255,230,0,.15); }
@@ -237,9 +237,14 @@ function cleanup(){
 }
 
 /* ---------- rendering ---------- */
-function wordEl(it, word, cls){
+function wordEl(it, word, cls, zone){
   const c = document.createElement("div"); c.className = "chip " + cls + (fx.enter.has(word) ? " enter" : ""); c.textContent = word;
-  c.addEventListener("pointerdown", e => { e.stopPropagation(); startDrag(e, c, { kind:"item", itemId:it.id, word: it.words.length > 1 ? word : null }); });
+  c.addEventListener("pointerdown", e => {
+    // a word inside a bundle or a bubble moves the whole group; hold Shift to pull out just that word
+    const grouped = zone === "inb" || it.words.length > 1;
+    if (grouped && !e.shiftKey) return;
+    e.stopPropagation(); startDrag(e, c, { kind:"item", itemId:it.id, word: it.words.length > 1 ? word : null });
+  });
   return c;
 }
 function delBtn(it){
@@ -253,13 +258,13 @@ function itemEl(it, zone){
   const target = zone === "bank" || zone === "loose";
   if (it.words.length === 1) {
     const cls = { bank:"", trash:"", loose:"loose", inb:"plain" }[zone];
-    const c = wordEl(it, it.words[0], cls);
+    const c = wordEl(it, it.words[0], cls, zone);
     if (target) c.dataset.drop = "i:" + it.id;
     if (zone === "bank") c.appendChild(delBtn(it));
     return c;
   }
   const g = document.createElement("div"); g.className = "bundle z-" + zone; if (target) g.dataset.drop = "i:" + it.id;
-  it.words.forEach(w => g.appendChild(wordEl(it, w, zone === "inb" ? "plain sub" : "sub")));
+  it.words.forEach(w => g.appendChild(wordEl(it, w, zone === "inb" ? "plain sub" : "sub", zone)));
   if (zone === "bank") g.appendChild(delBtn(it));
   g.addEventListener("pointerdown", e => { e.stopPropagation(); startDrag(e, g, { kind:"item", itemId:it.id, word:null }); });
   return g;
@@ -577,6 +582,12 @@ function endDrag(e){
   }
   cleanup(); render();
 }
+
+/* track Shift so single words light up only when they can be pulled out */
+const setShift = on => document.body.classList.toggle("shift", on);
+window.addEventListener("keydown", e => { if (e.key === "Shift") setShift(true); });
+window.addEventListener("keyup", e => { if (e.key === "Shift") setShift(false); });
+window.addEventListener("blur", () => setShift(false));
 
 /* keep bubbles inside the box when the window changes size */
 let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 120); });

@@ -2,8 +2,8 @@
 
 A workshop tool from Sonic Minds for sorting the words that describe a brand into attributes.
 
-- **Word bank (bottom):** add words, then drop words onto each other to bundle them before the workshop.
-- **Board (left):** everything dropped here becomes a bubble. Drop words, bundles or bubbles onto a bubble to fuse them. Bubble area grows with the number of words.
+- **Word bank (bottom):** add words, then drop words onto each other to bundle them before the workshop. Dragging a bundle moves the whole bundle; hold Shift to pull out a single word.
+- **Board (left):** everything dropped here becomes a bubble. Drop words, bundles or bubbles onto a bubble to fuse them. Dragging a word in a bubble moves the whole bubble; hold Shift to pull out a single word. Bubble area grows with the number of words.
 - **Trash (right):** drop anything on the bin to discard it. Click the bin to open it and get words back. A speaker icon mutes the sounds.
 - **Projects:** use the arrow next to the brand name to switch projects, create one or delete one. There is one project per brand.
 - **Undo:** Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z redoes.
