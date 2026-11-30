@@ -68,9 +68,9 @@
   .bank { border:2px dashed var(--line); border-radius:6px; padding:14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; align-content:flex-start; min-height:120px; background:var(--soft); transition:background .15s, border-color .15s; }
   .bank.over { background:rgba(255,230,0,.12); border-color:var(--accent); }
   .proj { position:relative; display:flex; align-items:center; gap:4px; }
-  #projbtn { border:none; background:transparent; color:var(--mute); width:30px; height:30px; padding:0; border-radius:6px; display:flex; align-items:center; justify-content:center; }
-  #projbtn:hover { background:#333; color:var(--accent); }
-  #projbtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  #projbtn, #sharebtn { border:none; background:transparent; color:var(--mute); width:30px; height:30px; padding:0; border-radius:6px; display:flex; align-items:center; justify-content:center; }
+  #projbtn:hover, #sharebtn:hover { background:#333; color:var(--accent); }
+  #projbtn svg, #sharebtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   #projmenu { position:absolute; top:calc(100% + 8px); left:0; z-index:60; min-width:260px; background:#262626; border:1px solid #444; border-radius:8px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,.45); display:flex; flex-direction:column; }
   #projmenu[hidden] { display:none; }
   .pm-item, .pm-act { border:none; background:transparent; color:#fff; text-align:left; padding:8px 10px; border-radius:5px; font-size:14px; }
@@ -84,6 +84,11 @@
   .pm-yes { background:var(--accent2); border-color:var(--accent2); color:var(--dark); padding:5px 12px; font-size:13px; }
   .pm-no { background:transparent; color:#fff; padding:5px 12px; font-size:13px; }
 
+  #toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%, 20px); background:var(--accent); color:var(--dark); font-weight:600; font-size:14px; padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:100; }
+  #toast.on { opacity:1; transform:translate(-50%, 0); }
+  #sharebox { position:fixed; left:50%; top:24px; transform:translateX(-50%); z-index:100; background:#262626; border:1px solid #444; border-radius:8px; padding:10px 12px; display:flex; gap:8px; align-items:center; box-shadow:0 12px 30px rgba(0,0,0,.45); font-size:13px; }
+  #sharebox[hidden] { display:none; }
+  #sharelink { width:min(420px, 60vw); background:var(--bg); color:#fff; border:1px solid #555; border-radius:4px; padding:6px 8px; font-size:13px; }
   .bundle { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0; position:relative; cursor:grab; user-select:none; touch-action:none; border-radius:999px; transition:border-color .15s, background .15s; }
   .bundle.z-bank, .bundle.z-trash { border:2px solid var(--line); padding:3px 8px; background:var(--bg); flex-wrap:nowrap; align-self:center; }
   .bundle.z-bank .chip.sub, .bundle.z-trash .chip.sub { font-weight:600; }
@@ -111,9 +116,12 @@
   <div class="proj">
     <input id="brand" value="Brand X" aria-label="Project name" spellcheck="false">
     <button id="projbtn" title="Projects" aria-label="Projects"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button id="sharebtn" title="Copy a share link for this project" aria-label="Share this project"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button>
     <div id="projmenu" hidden></div>
   </div>
 </header>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="sharebox" hidden><span>Copy this link:</span><input id="sharelink" readonly><button id="shareclose" class="ghost">Done</button></div>
 
 <main class="stage">
   <div class="box" id="box" data-drop="box"></div>
@@ -583,6 +591,43 @@ function endDrag(e){
   cleanup(); render();
 }
 
+/* ---------- share a project as a link (a snapshot packed into the URL) ---------- */
+const b64u = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64u = str => { const s = atob(str.replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function pipe(bytes, Stream){ return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()); }
+async function packProject(p){
+  const raw = new TextEncoder().encode(JSON.stringify({ v:1, name:p.name, bank:p.bank, bubbles:p.bubbles, trash:p.trash }));
+  if (window.CompressionStream) { try { return "z" + b64u(await pipe(raw, CompressionStream)); } catch(e){} }
+  return "j" + b64u(raw);
+}
+async function unpackProject(code){
+  let bytes = unb64u(code.slice(1));
+  if (code[0] === "z") bytes = await pipe(bytes, DecompressionStream);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+let toastT;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+$("sharebtn").addEventListener("click", async () => {
+  const url = location.href.split("#")[0] + "#share=" + await packProject(P);
+  try { await navigator.clipboard.writeText(url); toast("Share link copied: " + (P.name || "project")); }
+  catch(e) { $("sharelink").value = url; $("sharebox").hidden = false; $("sharelink").focus(); $("sharelink").select(); }
+});
+$("shareclose").addEventListener("click", () => { $("sharebox").hidden = true; });
+async function openSharedFromLink(){
+  const m = location.hash.match(/^#share=([zj][A-Za-z0-9_-]+)$/); if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const d = await unpackProject(m[1]);
+    const re = arr => (Array.isArray(arr) ? arr : []).filter(i => i && Array.isArray(i.words)).map(i => item(i.words.map(String)));
+    const p = blankProject(String(d.name || "Shared project"));
+    p.bank = re(d.bank); p.trash = re(d.trash);
+    p.bubbles = (Array.isArray(d.bubbles) ? d.bubbles : []).map(b => ({ id:uid("b"), items:re(b && b.items) })).filter(b => b.items.length);
+    if (Object.values(store.projects).some(x => x.name === p.name)) p.name += " (shared)";
+    store.projects[p.id] = p; store.order.push(p.id); store.current = p.id; P = p; trashOpen = false;
+    render(); toast("Opened shared project: " + p.name);
+  } catch(e) { toast("That share link couldn't be opened"); }
+}
+
 /* track Shift so single words light up only when they can be pulled out */
 const setShift = on => document.body.classList.toggle("shift", on);
 window.addEventListener("keydown", e => { if (e.key === "Shift") setShift(true); });
@@ -609,6 +654,7 @@ $("reset").addEventListener("click", () => {
   P.bank.push(...P.loose, ...P.trash); P.loose = []; P.trash = []; render();
 });
 cleanup(); render();
+openSharedFromLink();
 </script>
 </body>
 </html>
