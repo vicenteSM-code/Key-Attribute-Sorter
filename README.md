@@ -10,7 +10,7 @@ A workshop tool from Sonic Minds for sorting the words that describe a brand int
 - **Share:** the link icon next to the brand name copies a link to the current project. Whoever opens it gets a copy of that board added to their projects. It's a snapshot: later changes on either side don't sync.
 - **Undo:** Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z redoes.
 
-Styled after the Sonic Minds design guide: Albert Sans, the dark grey/white palette, 1 pt white strokes (full or dotted), and bubbles drawn as the guide's gradient-circle-with-white-stroke element (#ffe600 to #ff8c00).
+Styled after the Sonic Minds design guide: Albert Sans, the dark grey/white palette, 1 pt white strokes (full or dotted), and white bubbles with a thin white stroke ring.
 
 The tool is a single self-contained `index.html` with no build step and no dependencies. Projects are saved in the browser (`localStorage`), so they stay on the device and browser you used.
 
